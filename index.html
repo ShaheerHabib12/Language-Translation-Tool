@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wayfare — Language Translation Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#10131F;
+    --panel:#1A1F35;
+    --panel-raised:#20263F;
+    --hairline:#2E3350;
+    --text:#EFEDFF;
+    --muted:#9296B5;
+    --gold:#E3B23C;
+    --teal:#4FC1B0;
+    --error:#E3663C;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(79,193,176,0.08), transparent 60%),
+      radial-gradient(900px 500px at 90% 10%, rgba(227,178,60,0.07), transparent 55%),
+      var(--ink);
+    color:var(--text);
+    font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh;
+    padding:48px 20px 80px;
+  }
+  .wrap{max-width:980px; margin:0 auto;}
+
+  /* header */
+  header{display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:44px; flex-wrap:wrap; gap:16px;}
+  .wordmark{display:flex; align-items:center; gap:14px;}
+  .stamp-mark{
+    width:46px; height:46px; border-radius:50%;
+    border:1.5px dashed var(--gold);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--gold);
+    flex-shrink:0;
+  }
+  h1{
+    font-family:'Fraunces', serif; font-weight:600; font-size:32px; margin:0;
+    letter-spacing:-0.01em;
+  }
+  .tagline{color:var(--muted); font-size:13.5px; margin-top:4px; font-family:'IBM Plex Mono', monospace;}
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.16em;
+    color:var(--muted); text-transform:uppercase;
+  }
+
+  /* main card */
+  .desk{
+    background:var(--panel);
+    border:1px solid var(--hairline);
+    border-radius:18px;
+    padding:6px;
+    position:relative;
+  }
+  .panels{
+    display:grid;
+    grid-template-columns:1fr 64px 1fr;
+    gap:0;
+    align-items:stretch;
+  }
+  @media (max-width: 760px){
+    .panels{grid-template-columns:1fr; gap:8px;}
+    .swap-col{order:2; margin:4px 0;}
+  }
+  .panel{
+    background:var(--panel-raised);
+    border-radius:14px;
+    padding:22px 22px 18px;
+    display:flex; flex-direction:column;
+    min-height:280px;
+  }
+  .panel-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;}
+  select{
+    background:transparent; color:var(--text); border:none;
+    font-family:'IBM Plex Mono', monospace; font-size:12.5px; letter-spacing:0.08em;
+    text-transform:uppercase; padding:4px 0; cursor:pointer;
+    border-bottom:1px solid var(--hairline);
+  }
+  select:focus-visible, textarea:focus-visible, button:focus-visible{
+    outline:2px solid var(--teal); outline-offset:2px;
+  }
+  select option{background:var(--panel);}
+  textarea{
+    background:transparent; border:none; resize:none;
+    color:var(--text); font-family:'IBM Plex Sans', sans-serif; font-size:16px;
+    line-height:1.55; flex:1; min-height:170px; width:100%;
+  }
+  .char-count{font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); text-align:right; margin-top:6px;}
+
+  .output-text{
+    flex:1; font-size:16px; line-height:1.55; color:var(--text);
+    white-space:pre-wrap; overflow-wrap:break-word;
+  }
+  .output-text.placeholder{color:var(--muted); font-style:italic;}
+
+  .panel-foot{display:flex; gap:10px; margin-top:14px; align-items:center;}
+  .icon-btn{
+    background:transparent; border:1px solid var(--hairline); color:var(--muted);
+    width:34px; height:34px; border-radius:8px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:border-color .15s, color .15s;
+  }
+  .icon-btn:hover{border-color:var(--teal); color:var(--teal);}
+  .icon-btn:active{transform:translateY(1px);}
+  .icon-btn.copied{border-color:var(--teal); color:var(--teal);}
+
+  /* swap column */
+  .swap-col{display:flex; align-items:center; justify-content:center;}
+  .swap-btn{
+    width:52px; height:52px; border-radius:50%;
+    border:1.5px dashed var(--gold);
+    background:var(--ink);
+    color:var(--gold);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; transition:transform .25s ease, background .15s;
+  }
+  .swap-btn:hover{background:rgba(227,178,60,0.1);}
+  .swap-btn.spin{transform:rotate(180deg);}
+  .swap-btn svg{width:20px; height:20px;}
+
+  /* action row */
+  .action-row{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 16px 10px; gap:16px; flex-wrap:wrap;
+  }
+  .translate-btn{
+    background:var(--gold); color:#1A1508; border:none;
+    font-family:'IBM Plex Mono', monospace; font-size:13px; letter-spacing:0.06em;
+    text-transform:uppercase; font-weight:500;
+    padding:13px 26px; border-radius:9px; cursor:pointer;
+    transition:filter .15s, transform .1s;
+  }
+  .translate-btn:hover{filter:brightness(1.08);}
+  .translate-btn:active{transform:translateY(1px);}
+  .translate-btn:disabled{opacity:0.5; cursor:not-allowed;}
+  .status{font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--muted); min-height:16px;}
+  .status.error{color:var(--error);}
+
+  footer{margin-top:34px; text-align:center; color:var(--muted); font-size:12px; font-family:'IBM Plex Mono', monospace;}
+  footer a{color:var(--teal); text-decoration:none;}
+
+  @media (prefers-reduced-motion: reduce){
+    .swap-btn{transition:none;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="wordmark">
+      <div class="stamp-mark">A↔B</div>
+      <div>
+        <h1>Wayfare</h1>
+        <div class="tagline">a small tool for moving words between languages</div>
+      </div>
+    </div>
+    <div class="eyebrow"><a href="https://github.com/ShaheerHabib12" target="_blank" rel="noopener" style="color:inherit; text-decoration:none;">Shaheer Habib</a></div>
+  </header>
+
+  <div class="desk">
+    <div class="panels">
+
+      <!-- SOURCE PANEL -->
+      <div class="panel">
+        <div class="panel-head">
+          <span class="eyebrow">Departure</span>
+          <select id="sourceLang" aria-label="Source language"></select>
+        </div>
+        <textarea id="sourceText" placeholder="Type or paste text to translate…" aria-label="Text to translate"></textarea>
+        <div class="char-count"><span id="charCount">0</span> / 4000</div>
+        <div class="panel-foot">
+          <button class="icon-btn" id="listenSource" title="Listen to source text" aria-label="Listen to source text">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          </button>
+          <button class="icon-btn" id="clearSource" title="Clear text" aria-label="Clear text">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m2 0-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- SWAP -->
+      <div class="swap-col">
+        <button class="swap-btn" id="swapBtn" title="Swap languages" aria-label="Swap languages">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10 3 6l4-4"/><path d="M3 6h13a4 4 0 0 1 4 4"/><path d="m17 14 4 4-4 4"/><path d="M21 18H8a4 4 0 0 1-4-4"/></svg>
+        </button>
+      </div>
+
+      <!-- TARGET PANEL -->
+      <div class="panel">
+        <div class="panel-head">
+          <span class="eyebrow">Arrival</span>
+          <select id="targetLang" aria-label="Target language"></select>
+        </div>
+        <div class="output-text placeholder" id="outputText">Your translation will arrive here.</div>
+        <div class="panel-foot">
+          <button class="icon-btn" id="listenTarget" title="Listen to translation" aria-label="Listen to translation">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          </button>
+          <button class="icon-btn" id="copyBtn" title="Copy translation" aria-label="Copy translation">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="action-row">
+      <button class="translate-btn" id="translateBtn">Translate</button>
+      <div class="status" id="status"></div>
+    </div>
+  </div>
+
+  <footer>
+    Built by <a href="https://github.com/ShaheerHabib12" target="_blank" rel="noopener">Shaheer Habib</a> ·
+    Translation via <a href="https://mymemory.translated.net/" target="_blank" rel="noopener">MyMemory API</a>
+  </footer>
+
+</div>
+
+<script>
+  const LANGS = [
+    ["en","English"],["ur","Urdu"],["ar","Arabic"],["fr","French"],
+    ["es","Spanish"],["de","German"],["zh","Chinese"],["hi","Hindi"],
+    ["ru","Russian"],["ja","Japanese"],["ko","Korean"],["it","Italian"],
+    ["pt","Portuguese"],["tr","Turkish"],["fa","Persian"],["bn","Bengali"],
+    ["nl","Dutch"],["pl","Polish"],["id","Indonesian"],["vi","Vietnamese"]
+  ];
+
+  const sourceSel = document.getElementById('sourceLang');
+  const targetSel = document.getElementById('targetLang');
+  const sourceText = document.getElementById('sourceText');
+  const outputText = document.getElementById('outputText');
+  const translateBtn = document.getElementById('translateBtn');
+  const statusEl = document.getElementById('status');
+  const charCount = document.getElementById('charCount');
+  const swapBtn = document.getElementById('swapBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const clearSource = document.getElementById('clearSource');
+  const listenSource = document.getElementById('listenSource');
+  const listenTarget = document.getElementById('listenTarget');
+
+  LANGS.forEach(([code,name])=>{
+    const o1 = document.createElement('option'); o1.value=code; o1.textContent=name;
+    const o2 = document.createElement('option'); o2.value=code; o2.textContent=name;
+    sourceSel.appendChild(o1); targetSel.appendChild(o2);
+  });
+  sourceSel.value = 'en';
+  targetSel.value = 'ur';
+
+  sourceText.addEventListener('input', ()=>{
+    charCount.textContent = sourceText.value.length;
+  });
+
+  clearSource.addEventListener('click', ()=>{
+    sourceText.value=''; charCount.textContent='0'; sourceText.focus();
+  });
+
+  swapBtn.addEventListener('click', ()=>{
+    swapBtn.classList.add('spin');
+    setTimeout(()=>swapBtn.classList.remove('spin'), 250);
+    const s = sourceSel.value, t = targetSel.value;
+    sourceSel.value = t; targetSel.value = s;
+    const currentOutput = outputText.classList.contains('placeholder') ? '' : outputText.textContent;
+    if(currentOutput){
+      sourceText.value = currentOutput;
+      charCount.textContent = sourceText.value.length;
+    }
+  });
+
+  async function translate(){
+    const text = sourceText.value.trim();
+    if(!text){
+      statusEl.textContent = 'Type something to translate first.';
+      statusEl.classList.add('error');
+      return;
+    }
+    if(sourceSel.value === targetSel.value){
+      statusEl.textContent = 'Choose two different languages.';
+      statusEl.classList.add('error');
+      return;
+    }
+    statusEl.classList.remove('error');
+    statusEl.textContent = 'Translating…';
+    translateBtn.disabled = true;
+
+    try{
+      const langpair = `${sourceSel.value}|${targetSel.value}`;
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${langpair}`;
+      const res = await fetch(url);
+      if(!res.ok) throw new Error('Network response was not ok');
+      const data = await res.json();
+
+      if(data.responseStatus && data.responseStatus !== 200 && data.responseStatus !== "200"){
+        throw new Error(data.responseDetails || 'Translation failed');
+      }
+
+      const translated = data.responseData?.translatedText;
+      if(!translated) throw new Error('No translation returned');
+
+      outputText.textContent = translated;
+      outputText.classList.remove('placeholder');
+      statusEl.textContent = 'Done.';
+    }catch(err){
+      statusEl.textContent = 'Could not translate — check your connection and try again.';
+      statusEl.classList.add('error');
+      console.error(err);
+    }finally{
+      translateBtn.disabled = false;
+    }
+  }
+
+  translateBtn.addEventListener('click', translate);
+  sourceText.addEventListener('keydown', (e)=>{
+    if((e.metaKey || e.ctrlKey) && e.key === 'Enter'){ translate(); }
+  });
+
+  copyBtn.addEventListener('click', async ()=>{
+    if(outputText.classList.contains('placeholder')) return;
+    try{
+      await navigator.clipboard.writeText(outputText.textContent);
+      copyBtn.classList.add('copied');
+      setTimeout(()=>copyBtn.classList.remove('copied'), 1200);
+    }catch(err){ console.error('Copy failed', err); }
+  });
+
+  function speak(text, langCode){
+    if(!text || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = langCode;
+    window.speechSynthesis.speak(utter);
+  }
+  listenSource.addEventListener('click', ()=> speak(sourceText.value, sourceSel.value));
+  listenTarget.addEventListener('click', ()=>{
+    if(!outputText.classList.contains('placeholder')) speak(outputText.textContent, targetSel.value);
+  });
+</script>
+</body>
+</html>
