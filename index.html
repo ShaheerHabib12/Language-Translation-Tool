@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Wayfare — Language Translation Tool</title>
+<meta name="description" content="Wayfare translates text between 20 languages in your browser, with language swap, copy and read-aloud. A single static HTML file with no backend or API key.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -175,7 +176,7 @@
           <span class="eyebrow">Departure</span>
           <select id="sourceLang" aria-label="Source language"></select>
         </div>
-        <textarea id="sourceText" placeholder="Type or paste text to translate…" aria-label="Text to translate"></textarea>
+        <textarea id="sourceText" maxlength="4000" placeholder="Type or paste text to translate…" aria-label="Text to translate"></textarea>
         <div class="char-count"><span id="charCount">0</span> / 4000</div>
         <div class="panel-foot">
           <button class="icon-btn" id="listenSource" title="Listen to source text" aria-label="Listen to source text">
@@ -200,7 +201,7 @@
           <span class="eyebrow">Arrival</span>
           <select id="targetLang" aria-label="Target language"></select>
         </div>
-        <div class="output-text placeholder" id="outputText">Your translation will arrive here.</div>
+        <div class="output-text placeholder" id="outputText" aria-live="polite">Your translation will arrive here.</div>
         <div class="panel-foot">
           <button class="icon-btn" id="listenTarget" title="Listen to translation" aria-label="Listen to translation">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
@@ -215,7 +216,7 @@
 
     <div class="action-row">
       <button class="translate-btn" id="translateBtn">Translate</button>
-      <div class="status" id="status"></div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
     </div>
   </div>
 
@@ -261,7 +262,11 @@
   });
 
   clearSource.addEventListener('click', ()=>{
-    sourceText.value=''; charCount.textContent='0'; sourceText.focus();
+    sourceText.value=''; charCount.textContent='0';
+    outputText.textContent='Your translation will arrive here.';
+    outputText.classList.add('placeholder');
+    setStatus('');
+    sourceText.focus();
   });
 
   swapBtn.addEventListener('click', ()=>{
@@ -271,47 +276,114 @@
     sourceSel.value = t; targetSel.value = s;
     const currentOutput = outputText.classList.contains('placeholder') ? '' : outputText.textContent;
     if(currentOutput){
-      sourceText.value = currentOutput;
+      // Put the last translation in as the new input, and the old input
+      // in the output panel, so the two panels trade places.
+      const previousInput = sourceText.value;
+      sourceText.value = currentOutput.slice(0, 4000);
       charCount.textContent = sourceText.value.length;
+      outputText.textContent = previousInput;
+      setStatus('');
     }
   });
+
+  // MyMemory accepts at most 500 bytes of text per request, so longer
+  // input is split into pieces (at sentence or word boundaries where
+  // possible) and translated one piece at a time.
+  const MAX_CHUNK_BYTES = 450;
+  const REQUEST_TIMEOUT_MS = 15000;
+  const encoder = new TextEncoder();
+  const byteLength = (str) => encoder.encode(str).length;
+
+  function splitIntoChunks(text){
+    const chunks = [];
+    let current = '';
+    // Keep the whitespace and punctuation that ends each sentence.
+    const sentences = (text.match(/[^.!?。！？؟\n]*(?:[.!?。！？؟\n]+\s*|$)/g) || []).filter(Boolean);
+    const push = () => { if(current.trim()) chunks.push(current); current = ''; };
+
+    for(const sentence of sentences){
+      if(byteLength(current + sentence) <= MAX_CHUNK_BYTES){ current += sentence; continue; }
+      push();
+      if(byteLength(sentence) <= MAX_CHUNK_BYTES){ current = sentence; continue; }
+      // A single sentence is too long: fall back to words, then characters.
+      for(const word of sentence.split(/(\s+)/)){
+        if(byteLength(current + word) <= MAX_CHUNK_BYTES){ current += word; continue; }
+        push();
+        for(const ch of word){
+          if(byteLength(current + ch) > MAX_CHUNK_BYTES) push();
+          current += ch;
+        }
+      }
+    }
+    push();
+    return chunks;
+  }
+
+  // MyMemory sometimes returns HTML entities such as &#39; in its output.
+  function decodeEntities(str){
+    const doc = new DOMParser().parseFromString(str, 'text/html');
+    return doc.documentElement.textContent;
+  }
+
+  async function translateChunk(chunk, langpair){
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk.trim())}&langpair=${encodeURIComponent(langpair)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try{
+      const res = await fetch(url, { signal: controller.signal });
+      if(res.status === 429) throw new Error('QUOTA');
+      if(!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const status = Number(data.responseStatus);
+      const translated = data.responseData?.translatedText || '';
+      if(status === 429 || /MYMEMORY WARNING/i.test(translated)) throw new Error('QUOTA');
+      if(status && status !== 200) throw new Error(data.responseDetails || 'Translation failed');
+      if(!translated) throw new Error('No translation returned');
+      // Keep the spacing and line breaks that surrounded the original piece.
+      const lead = chunk.match(/^\s*/)[0];
+      const trail = chunk.match(/\s*$/)[0];
+      return lead + decodeEntities(translated) + trail;
+    }finally{
+      clearTimeout(timer);
+    }
+  }
+
+  function setStatus(message, isError){
+    statusEl.textContent = message;
+    statusEl.classList.toggle('error', Boolean(isError));
+  }
 
   async function translate(){
     const text = sourceText.value.trim();
     if(!text){
-      statusEl.textContent = 'Type something to translate first.';
-      statusEl.classList.add('error');
+      setStatus('Type something to translate first.', true);
       return;
     }
     if(sourceSel.value === targetSel.value){
-      statusEl.textContent = 'Choose two different languages.';
-      statusEl.classList.add('error');
+      setStatus('Choose two different languages.', true);
       return;
     }
-    statusEl.classList.remove('error');
-    statusEl.textContent = 'Translating…';
     translateBtn.disabled = true;
 
     try{
       const langpair = `${sourceSel.value}|${targetSel.value}`;
-      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${langpair}`;
-      const res = await fetch(url);
-      if(!res.ok) throw new Error('Network response was not ok');
-      const data = await res.json();
-
-      if(data.responseStatus && data.responseStatus !== 200 && data.responseStatus !== "200"){
-        throw new Error(data.responseDetails || 'Translation failed');
+      const chunks = splitIntoChunks(text);
+      const parts = [];
+      for(let i = 0; i < chunks.length; i++){
+        setStatus(chunks.length > 1 ? `Translating part ${i + 1} of ${chunks.length}…` : 'Translating…');
+        parts.push(await translateChunk(chunks[i], langpair));
       }
-
-      const translated = data.responseData?.translatedText;
-      if(!translated) throw new Error('No translation returned');
-
-      outputText.textContent = translated;
+      outputText.textContent = parts.join('').trim();
       outputText.classList.remove('placeholder');
-      statusEl.textContent = 'Done.';
+      setStatus('Done.');
     }catch(err){
-      statusEl.textContent = 'Could not translate — check your connection and try again.';
-      statusEl.classList.add('error');
+      if(err.message === 'QUOTA'){
+        setStatus('The free translation limit for today has been reached. Please try again later.', true);
+      }else if(err.name === 'AbortError'){
+        setStatus('The translation service took too long to answer. Please try again.', true);
+      }else{
+        setStatus('Could not translate. Check your connection and try again.', true);
+      }
       console.error(err);
     }finally{
       translateBtn.disabled = false;
@@ -328,12 +400,20 @@
     try{
       await navigator.clipboard.writeText(outputText.textContent);
       copyBtn.classList.add('copied');
+      setStatus('Copied to clipboard.');
       setTimeout(()=>copyBtn.classList.remove('copied'), 1200);
-    }catch(err){ console.error('Copy failed', err); }
+    }catch(err){
+      setStatus('Could not copy. Select the text and copy it by hand.', true);
+      console.error('Copy failed', err);
+    }
   });
 
   function speak(text, langCode){
-    if(!text || !('speechSynthesis' in window)) return;
+    if(!text) return;
+    if(!('speechSynthesis' in window)){
+      setStatus('Read-aloud is not supported in this browser.', true);
+      return;
+    }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = langCode;
