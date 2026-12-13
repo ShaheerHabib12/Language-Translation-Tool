@@ -21,7 +21,7 @@ nothing.
 
 ## Requirements
 
-- Python 3.9 or newer (`python3`, or `python` / `py` on Windows)
+- Python 3.10 or newer (`python3`, or `python` / `py` on Windows)
 - Internet access to `api.mymemory.translated.net`
 
 ## Supported languages
