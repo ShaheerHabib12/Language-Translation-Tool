@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Skill script and packaging (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests (no network)
+        run: python -m unittest discover -s tests -v
+      - name: Check the agent skill
+        run: python tools/package_skill.py --check
+
+  web:
+    name: Web app splitter tests (Node)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Splitter tests
+        run: node --test tests/*.test.mjs
+
+  package:
+    name: Build the skill zip
+    runs-on: ubuntu-24.04
+    needs: [python, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build
+        run: python tools/package_skill.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wayfare-translate-skill
+          path: dist/wayfare-translate.zip

@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Wayfare — Language Translation Tool</title>
+<meta name="description" content="Wayfare translates text between 20 languages in your browser, with language swap, copy and read-aloud. A single static HTML file with no backend or API key.">
+<script>
+  // Set the saved theme before the page draws, so it doesn't flash.
+  try{ const t = JSON.parse(localStorage.getItem('wayfare-theme')); if(t) document.documentElement.dataset.theme = t; }catch(e){}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -17,13 +22,29 @@
     --gold:#E3B23C;
     --teal:#4FC1B0;
     --error:#E3663C;
+    --btn-ink:#1A1508;
+    --glow-a:rgba(79,193,176,0.08);
+    --glow-b:rgba(227,178,60,0.07);
+  }
+  :root[data-theme="light"]{
+    --ink:#F6F4EE;
+    --panel:#FFFFFF;
+    --panel-raised:#FBFAF6;
+    --hairline:#DEDAD0;
+    --text:#1B1E2E;
+    --muted:#5E6278;
+    --gold:#B7871C;
+    --teal:#1F8A7B;
+    --error:#B8441F;
+    --glow-a:rgba(31,138,123,0.07);
+    --glow-b:rgba(183,135,28,0.08);
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
   body{
     background:
-      radial-gradient(1200px 600px at 15% -10%, rgba(79,193,176,0.08), transparent 60%),
-      radial-gradient(900px 500px at 90% 10%, rgba(227,178,60,0.07), transparent 55%),
+      radial-gradient(1200px 600px at 15% -10%, var(--glow-a), transparent 60%),
+      radial-gradient(900px 500px at 90% 10%, var(--glow-b), transparent 55%),
       var(--ink);
     color:var(--text);
     font-family:'IBM Plex Sans', sans-serif;
@@ -132,7 +153,7 @@
     padding:18px 16px 10px; gap:16px; flex-wrap:wrap;
   }
   .translate-btn{
-    background:var(--gold); color:#1A1508; border:none;
+    background:var(--gold); color:var(--btn-ink); border:none;
     font-family:'IBM Plex Mono', monospace; font-size:13px; letter-spacing:0.06em;
     text-transform:uppercase; font-weight:500;
     padding:13px 26px; border-radius:9px; cursor:pointer;
@@ -143,6 +164,30 @@
   .translate-btn:disabled{opacity:0.5; cursor:not-allowed;}
   .status{font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--muted); min-height:16px;}
   .status.error{color:var(--error);}
+
+  .header-tools{display:flex; align-items:center; gap:14px;}
+  .char-count.warn{color:var(--gold);}
+
+  /* history */
+  .history{margin-top:28px;}
+  .history-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;}
+  .text-btn{
+    background:transparent; border:none; color:var(--muted); cursor:pointer;
+    font-family:'IBM Plex Mono', monospace; font-size:11.5px; letter-spacing:0.08em; text-transform:uppercase;
+    padding:6px 4px;
+  }
+  .text-btn:hover{color:var(--teal);}
+  .history-list{list-style:none; margin:0; padding:0; display:grid; gap:8px;}
+  .history-item{
+    width:100%; text-align:left; cursor:pointer;
+    background:var(--panel); border:1px solid var(--hairline); border-radius:10px;
+    padding:12px 14px; color:var(--text); font-family:'IBM Plex Sans', sans-serif; font-size:14px;
+    display:grid; gap:4px;
+  }
+  .history-item:hover{border-color:var(--teal);}
+  .history-pair{font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); letter-spacing:0.06em; text-transform:uppercase;}
+  .history-text{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .history-empty{color:var(--muted); font-size:13.5px; font-style:italic;}
 
   footer{margin-top:34px; text-align:center; color:var(--muted); font-size:12px; font-family:'IBM Plex Mono', monospace;}
   footer a{color:var(--teal); text-decoration:none;}
@@ -163,7 +208,12 @@
         <div class="tagline">a small tool for moving words between languages</div>
       </div>
     </div>
-    <div class="eyebrow"><a href="https://github.com/ShaheerHabib12" target="_blank" rel="noopener" style="color:inherit; text-decoration:none;">Shaheer Habib</a></div>
+    <div class="header-tools">
+      <button class="icon-btn" id="themeBtn" title="Switch light or dark theme" aria-label="Switch light or dark theme">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+      <div class="eyebrow"><a href="https://github.com/ShaheerHabib12" target="_blank" rel="noopener" style="color:inherit; text-decoration:none;">Shaheer Habib</a></div>
+    </div>
   </header>
 
   <div class="desk">
@@ -175,7 +225,7 @@
           <span class="eyebrow">Departure</span>
           <select id="sourceLang" aria-label="Source language"></select>
         </div>
-        <textarea id="sourceText" placeholder="Type or paste text to translate…" aria-label="Text to translate"></textarea>
+        <textarea id="sourceText" dir="auto" maxlength="4000" placeholder="Type or paste text to translate…" aria-label="Text to translate"></textarea>
         <div class="char-count"><span id="charCount">0</span> / 4000</div>
         <div class="panel-foot">
           <button class="icon-btn" id="listenSource" title="Listen to source text" aria-label="Listen to source text">
@@ -200,13 +250,19 @@
           <span class="eyebrow">Arrival</span>
           <select id="targetLang" aria-label="Target language"></select>
         </div>
-        <div class="output-text placeholder" id="outputText">Your translation will arrive here.</div>
+        <div class="output-text placeholder" id="outputText" dir="auto" aria-live="polite">Your translation will arrive here.</div>
         <div class="panel-foot">
           <button class="icon-btn" id="listenTarget" title="Listen to translation" aria-label="Listen to translation">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
           </button>
           <button class="icon-btn" id="copyBtn" title="Copy translation" aria-label="Copy translation">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+          <button class="icon-btn" id="downloadBtn" title="Download translation as a text file" aria-label="Download translation as a text file">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          </button>
+          <button class="icon-btn" id="shareBtn" title="Copy a link that opens this text and these languages" aria-label="Copy a share link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
           </button>
         </div>
       </div>
@@ -215,13 +271,22 @@
 
     <div class="action-row">
       <button class="translate-btn" id="translateBtn">Translate</button>
-      <div class="status" id="status"></div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
     </div>
   </div>
 
+  <section class="history" aria-labelledby="historyTitle">
+    <div class="history-head">
+      <span class="eyebrow" id="historyTitle">Recent translations</span>
+      <button class="text-btn" id="clearHistory">Clear history</button>
+    </div>
+    <ul class="history-list" id="historyList"></ul>
+  </section>
+
   <footer>
     Built by <a href="https://github.com/ShaheerHabib12" target="_blank" rel="noopener">Shaheer Habib</a> ·
-    Translation via <a href="https://mymemory.translated.net/" target="_blank" rel="noopener">MyMemory API</a>
+    Translation via <a href="https://mymemory.translated.net/" target="_blank" rel="noopener">MyMemory API</a> ·
+    History stays in this browser
   </footer>
 
 </div>
@@ -247,21 +312,73 @@
   const clearSource = document.getElementById('clearSource');
   const listenSource = document.getElementById('listenSource');
   const listenTarget = document.getElementById('listenTarget');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const shareBtn = document.getElementById('shareBtn');
+  const themeBtn = document.getElementById('themeBtn');
+  const historyList = document.getElementById('historyList');
+  const clearHistoryBtn = document.getElementById('clearHistory');
+
+  const MAX_INPUT = 4000;
+  const HISTORY_KEY = 'wayfare-history';
+  const PREFS_KEY = 'wayfare-prefs';
+  const THEME_KEY = 'wayfare-theme';
+  const HISTORY_LIMIT = 20;
+  const LANG_NAMES = Object.fromEntries(LANGS);
+
+  // localStorage can be missing or blocked (private windows, strict settings),
+  // so every read and write goes through these two helpers.
+  function loadJSON(key, fallback){
+    try{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+    catch(e){ return fallback; }
+  }
+  function saveJSON(key, value){
+    try{ localStorage.setItem(key, JSON.stringify(value)); }catch(e){ /* storage unavailable */ }
+  }
 
   LANGS.forEach(([code,name])=>{
     const o1 = document.createElement('option'); o1.value=code; o1.textContent=name;
     const o2 = document.createElement('option'); o2.value=code; o2.textContent=name;
     sourceSel.appendChild(o1); targetSel.appendChild(o2);
   });
-  sourceSel.value = 'en';
-  targetSel.value = 'ur';
+  // Start-up state: a share link (?from=en&to=ur&text=...) wins, then the
+  // languages used last time, then English to Urdu.
+  const prefs = loadJSON(PREFS_KEY, {});
+  const params = new URLSearchParams(location.search);
+  const pick = (code, fallback) => (code && LANG_NAMES[code]) ? code : fallback;
+  sourceSel.value = pick(params.get('from'), pick(prefs.from, 'en'));
+  targetSel.value = pick(params.get('to'), pick(prefs.to, 'ur'));
+  if(params.get('text')) sourceText.value = params.get('text').slice(0, MAX_INPUT);
 
-  sourceText.addEventListener('input', ()=>{
+  function updateCount(){
     charCount.textContent = sourceText.value.length;
+    charCount.parentElement.classList.toggle('warn', sourceText.value.length > MAX_INPUT * 0.9);
+  }
+  updateCount();
+  sourceText.addEventListener('input', updateCount);
+
+  function savePrefs(){ saveJSON(PREFS_KEY, { from: sourceSel.value, to: targetSel.value }); }
+  sourceSel.addEventListener('change', savePrefs);
+  targetSel.addEventListener('change', savePrefs);
+
+  // Theme: the saved choice, otherwise the system setting.
+  function applyTheme(theme){
+    document.documentElement.dataset.theme = theme;
+    themeBtn.setAttribute('aria-pressed', String(theme === 'light'));
+  }
+  const savedTheme = loadJSON(THEME_KEY, null);
+  applyTheme(savedTheme || (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  themeBtn.addEventListener('click', ()=>{
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    applyTheme(next);
+    saveJSON(THEME_KEY, next);
   });
 
   clearSource.addEventListener('click', ()=>{
-    sourceText.value=''; charCount.textContent='0'; sourceText.focus();
+    sourceText.value=''; updateCount();
+    outputText.textContent='Your translation will arrive here.';
+    outputText.classList.add('placeholder');
+    setStatus('');
+    sourceText.focus();
   });
 
   swapBtn.addEventListener('click', ()=>{
@@ -269,49 +386,121 @@
     setTimeout(()=>swapBtn.classList.remove('spin'), 250);
     const s = sourceSel.value, t = targetSel.value;
     sourceSel.value = t; targetSel.value = s;
+    savePrefs();
     const currentOutput = outputText.classList.contains('placeholder') ? '' : outputText.textContent;
     if(currentOutput){
-      sourceText.value = currentOutput;
-      charCount.textContent = sourceText.value.length;
+      // Put the last translation in as the new input, and the old input
+      // in the output panel, so the two panels trade places.
+      const previousInput = sourceText.value;
+      sourceText.value = currentOutput.slice(0, MAX_INPUT);
+      updateCount();
+      outputText.textContent = previousInput;
+      setStatus('');
     }
   });
+
+  // MyMemory accepts at most 500 bytes of text per request, so longer
+  // input is split into pieces (at sentence or word boundaries where
+  // possible) and translated one piece at a time.
+  const MAX_CHUNK_BYTES = 450;
+  const REQUEST_TIMEOUT_MS = 15000;
+  const encoder = new TextEncoder();
+  const byteLength = (str) => encoder.encode(str).length;
+
+  // BEGIN splitIntoChunks (tests/chunking.test.mjs reads this block)
+  function splitIntoChunks(text){
+    const chunks = [];
+    let current = '';
+    // Keep the whitespace and punctuation that ends each sentence.
+    const sentences = (text.match(/[^.!?。！？؟\n]*(?:[.!?。！？؟\n]+\s*|$)/g) || []).filter(Boolean);
+    const push = () => { if(current.trim()) chunks.push(current); current = ''; };
+
+    for(const sentence of sentences){
+      if(byteLength(current + sentence) <= MAX_CHUNK_BYTES){ current += sentence; continue; }
+      push();
+      if(byteLength(sentence) <= MAX_CHUNK_BYTES){ current = sentence; continue; }
+      // A single sentence is too long: fall back to words, then characters.
+      for(const word of sentence.split(/(\s+)/)){
+        if(byteLength(current + word) <= MAX_CHUNK_BYTES){ current += word; continue; }
+        push();
+        for(const ch of word){
+          if(byteLength(current + ch) > MAX_CHUNK_BYTES) push();
+          current += ch;
+        }
+      }
+    }
+    push();
+    return chunks;
+  }
+  // END splitIntoChunks
+
+  // MyMemory sometimes returns HTML entities such as &#39; in its output.
+  function decodeEntities(str){
+    const doc = new DOMParser().parseFromString(str, 'text/html');
+    return doc.documentElement.textContent;
+  }
+
+  async function translateChunk(chunk, langpair){
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk.trim())}&langpair=${encodeURIComponent(langpair)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try{
+      const res = await fetch(url, { signal: controller.signal });
+      if(res.status === 429) throw new Error('QUOTA');
+      if(!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const status = Number(data.responseStatus);
+      const translated = data.responseData?.translatedText || '';
+      if(status === 429 || /MYMEMORY WARNING/i.test(translated)) throw new Error('QUOTA');
+      if(status && status !== 200) throw new Error(data.responseDetails || 'Translation failed');
+      if(!translated) throw new Error('No translation returned');
+      // Keep the spacing and line breaks that surrounded the original piece.
+      const lead = chunk.match(/^\s*/)[0];
+      const trail = chunk.match(/\s*$/)[0];
+      return lead + decodeEntities(translated) + trail;
+    }finally{
+      clearTimeout(timer);
+    }
+  }
+
+  function setStatus(message, isError){
+    statusEl.textContent = message;
+    statusEl.classList.toggle('error', Boolean(isError));
+  }
 
   async function translate(){
     const text = sourceText.value.trim();
     if(!text){
-      statusEl.textContent = 'Type something to translate first.';
-      statusEl.classList.add('error');
+      setStatus('Type something to translate first.', true);
       return;
     }
     if(sourceSel.value === targetSel.value){
-      statusEl.textContent = 'Choose two different languages.';
-      statusEl.classList.add('error');
+      setStatus('Choose two different languages.', true);
       return;
     }
-    statusEl.classList.remove('error');
-    statusEl.textContent = 'Translating…';
     translateBtn.disabled = true;
 
     try{
       const langpair = `${sourceSel.value}|${targetSel.value}`;
-      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${langpair}`;
-      const res = await fetch(url);
-      if(!res.ok) throw new Error('Network response was not ok');
-      const data = await res.json();
-
-      if(data.responseStatus && data.responseStatus !== 200 && data.responseStatus !== "200"){
-        throw new Error(data.responseDetails || 'Translation failed');
+      const chunks = splitIntoChunks(text);
+      const parts = [];
+      for(let i = 0; i < chunks.length; i++){
+        setStatus(chunks.length > 1 ? `Translating part ${i + 1} of ${chunks.length}…` : 'Translating…');
+        parts.push(await translateChunk(chunks[i], langpair));
       }
-
-      const translated = data.responseData?.translatedText;
-      if(!translated) throw new Error('No translation returned');
-
-      outputText.textContent = translated;
+      const translation = parts.join('').trim();
+      outputText.textContent = translation;
       outputText.classList.remove('placeholder');
-      statusEl.textContent = 'Done.';
+      setStatus('Done.');
+      addToHistory({ from: sourceSel.value, to: targetSel.value, text, translation });
     }catch(err){
-      statusEl.textContent = 'Could not translate — check your connection and try again.';
-      statusEl.classList.add('error');
+      if(err.message === 'QUOTA'){
+        setStatus('The free translation limit for today has been reached. Please try again later.', true);
+      }else if(err.name === 'AbortError'){
+        setStatus('The translation service took too long to answer. Please try again.', true);
+      }else{
+        setStatus('Could not translate. Check your connection and try again.', true);
+      }
       console.error(err);
     }finally{
       translateBtn.disabled = false;
@@ -328,13 +517,25 @@
     try{
       await navigator.clipboard.writeText(outputText.textContent);
       copyBtn.classList.add('copied');
+      setStatus('Copied to clipboard.');
       setTimeout(()=>copyBtn.classList.remove('copied'), 1200);
-    }catch(err){ console.error('Copy failed', err); }
+    }catch(err){
+      setStatus('Could not copy. Select the text and copy it by hand.', true);
+      console.error('Copy failed', err);
+    }
   });
 
   function speak(text, langCode){
-    if(!text || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
+    if(!text) return;
+    if(!('speechSynthesis' in window)){
+      setStatus('Read-aloud is not supported in this browser.', true);
+      return;
+    }
+    if(window.speechSynthesis.speaking){
+      // A second press stops the reading.
+      window.speechSynthesis.cancel();
+      return;
+    }
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = langCode;
     window.speechSynthesis.speak(utter);
@@ -343,6 +544,89 @@
   listenTarget.addEventListener('click', ()=>{
     if(!outputText.classList.contains('placeholder')) speak(outputText.textContent, targetSel.value);
   });
+
+  // ---- Download and share ----
+  downloadBtn.addEventListener('click', ()=>{
+    if(outputText.classList.contains('placeholder')) return;
+    const blob = new Blob([outputText.textContent], { type: 'text/plain;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `wayfare-${sourceSel.value}-${targetSel.value}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href), 1000);
+  });
+
+  shareBtn.addEventListener('click', async ()=>{
+    const url = new URL(location.href.split('?')[0]);
+    url.searchParams.set('from', sourceSel.value);
+    url.searchParams.set('to', targetSel.value);
+    if(sourceText.value.trim()) url.searchParams.set('text', sourceText.value.trim());
+    try{
+      await navigator.clipboard.writeText(url.toString());
+      setStatus('Share link copied. Anyone who opens it sees the same text and languages.');
+    }catch(err){
+      setStatus('Could not copy the share link.', true);
+    }
+  });
+
+  // ---- History (kept only in this browser) ----
+  function renderHistory(){
+    const items = loadJSON(HISTORY_KEY, []);
+    historyList.replaceChildren();
+    clearHistoryBtn.hidden = items.length === 0;
+    if(items.length === 0){
+      const empty = document.createElement('li');
+      empty.className = 'history-empty';
+      empty.textContent = 'Your last translations will show here.';
+      historyList.appendChild(empty);
+      return;
+    }
+    items.forEach((item)=>{
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.className = 'history-item';
+      btn.title = 'Open this translation again';
+      const pair = document.createElement('span');
+      pair.className = 'history-pair';
+      pair.textContent = `${LANG_NAMES[item.from] || item.from} → ${LANG_NAMES[item.to] || item.to}`;
+      const src = document.createElement('span');
+      src.className = 'history-text';
+      src.textContent = item.text;
+      const out = document.createElement('span');
+      out.className = 'history-text';
+      out.dir = 'auto';
+      out.textContent = item.translation;
+      btn.append(pair, src, out);
+      btn.addEventListener('click', ()=>{
+        sourceSel.value = item.from; targetSel.value = item.to; savePrefs();
+        sourceText.value = item.text; updateCount();
+        outputText.textContent = item.translation;
+        outputText.classList.remove('placeholder');
+        setStatus('');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      li.appendChild(btn);
+      historyList.appendChild(li);
+    });
+  }
+
+  function addToHistory(entry){
+    const items = loadJSON(HISTORY_KEY, []).filter(
+      (i)=> !(i.from === entry.from && i.to === entry.to && i.text === entry.text)
+    );
+    items.unshift({ ...entry, at: Date.now() });
+    saveJSON(HISTORY_KEY, items.slice(0, HISTORY_LIMIT));
+    renderHistory();
+  }
+
+  clearHistoryBtn.addEventListener('click', ()=>{
+    saveJSON(HISTORY_KEY, []);
+    renderHistory();
+  });
+
+  renderHistory();
 </script>
 </body>
 </html>
