@@ -7,7 +7,15 @@ Needs only the Python 3 standard library. No API key is required.
 Usage:
   python3 translate.py --from en --to ur "Hello, how are you?"
   echo "Bonjour" | python3 translate.py --from fr --to en
+  python3 translate.py --from en --to ja --json "Good morning"
   python3 translate.py --list
+
+Exit codes: 0 success, 1 translation error (message on stderr), 2 bad arguments.
+
+What this script does, for anyone auditing it: it reads text from its
+argument or standard input, sends it to the MyMemory API over HTTPS in pieces
+of under 500 bytes, and prints the result. It writes no files, installs
+nothing, reads no environment variables and needs no credentials.
 """
 
 import argparse
@@ -106,7 +114,8 @@ def translate_chunk(chunk, source, target, email=None):
     return lead + html.unescape(translated) + trail
 
 
-def translate(text, source, target, email=None):
+def translate_detailed(text, source, target, email=None):
+    """Translate text and return a dict with the result and some metadata."""
     text = text.strip()
     if not text:
         raise TranslationError("There is no text to translate.")
@@ -117,31 +126,68 @@ def translate(text, source, target, email=None):
             raise TranslationError(f"Unsupported language code '{code}'. Run with --list to see the supported codes.")
     if source == target:
         raise TranslationError("The source and target languages must be different.")
-    return "".join(translate_chunk(c, source, target, email) for c in split_into_chunks(text)).strip()
+    chunks = split_into_chunks(text)
+    translation = "".join(translate_chunk(c, source, target, email) for c in chunks).strip()
+    return {
+        "source": source,
+        "source_name": LANGUAGES[source],
+        "target": target,
+        "target_name": LANGUAGES[target],
+        "text": text,
+        "translation": translation,
+        "pieces": len(chunks),
+        "provider": "MyMemory",
+    }
+
+
+def translate(text, source, target, email=None):
+    """Translate text and return only the translated string."""
+    return translate_detailed(text, source, target, email)["translation"]
+
+
+def _use_utf8_output():
+    """Windows consoles may default to a code page that can't print Urdu,
+    Arabic or Chinese, so switch standard output and error to UTF-8."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
 
 
 def main(argv=None):
+    _use_utf8_output()
     parser = argparse.ArgumentParser(description="Translate text between 20 languages using the free MyMemory API.")
     parser.add_argument("text", nargs="?", help="Text to translate. If left out, text is read from standard input.")
     parser.add_argument("--from", dest="source", default="en", help="Source language code (default: en)")
     parser.add_argument("--to", dest="target", help="Target language code, for example ur, fr or ja")
     parser.add_argument("--email", help="Optional contact email passed to MyMemory, which raises its free daily limit")
+    parser.add_argument("--json", action="store_true", help="Print the result as JSON (handy for agents and scripts)")
     parser.add_argument("--list", action="store_true", help="List the supported language codes and exit")
     args = parser.parse_args(argv)
 
     if args.list:
-        for code, name in LANGUAGES.items():
-            print(f"{code}\t{name}")
+        if args.json:
+            print(json.dumps(LANGUAGES, ensure_ascii=False, indent=2))
+        else:
+            for code, name in LANGUAGES.items():
+                print(f"{code}\t{name}")
         return 0
     if not args.target:
         parser.error("--to is required (run with --list to see the language codes)")
 
     text = args.text if args.text is not None else sys.stdin.read()
     try:
-        print(translate(text, args.source.lower(), args.target.lower(), args.email))
+        result = translate_detailed(text, args.source.lower(), args.target.lower(), args.email)
     except TranslationError as err:
+        if args.json:
+            print(json.dumps({"error": str(err)}, ensure_ascii=False))
         print(f"Error: {err}", file=sys.stderr)
         return 1
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(result["translation"])
     return 0
 
 
