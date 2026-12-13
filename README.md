@@ -5,7 +5,7 @@
 **Move words between languages, in the browser or from your AI agent.**
 
 ![HTML5](https://img.shields.io/badge/Web%20app-HTML5%20%C2%B7%20CSS3%20%C2%B7%20JavaScript-e34f26)
-![Python](https://img.shields.io/badge/Agent%20skill-Python%203.9%2B-3776ab)
+![Python](https://img.shields.io/badge/Agent%20skill-Python%203.10%2B-3776ab)
 ![Languages](https://img.shields.io/badge/Languages-20-0d9488)
 ![Tests](https://img.shields.io/badge/Tests-28%20passing-0d9488)
 ![Dependencies](https://img.shields.io/badge/Dependencies-none-0d9488)
@@ -137,9 +137,9 @@ Both send text to the free [MyMemory Translation API](https://mymemory.translate
 | Browser APIs | Fetch with `AbortController`, Web Speech `SpeechSynthesis`, Clipboard, `localStorage`, `TextEncoder`, `DOMParser` |
 | Fonts | Fraunces, IBM Plex Sans and IBM Plex Mono from Google Fonts |
 | Translation | [MyMemory Translation API](https://mymemory.translated.net/) (free, no key) |
-| Agent skill | Python 3.9+ standard library (`urllib`, `json`, `argparse`, `html`) |
+| Agent skill | Python 3.10+ standard library (`urllib`, `json`, `argparse`, `html`) |
 | Tests | Python `unittest` with a mocked network, Node's built-in `node:test` |
-| CI | GitHub Actions: Python 3.9 and 3.13, Node 22, skill check and zip build |
+| CI | GitHub Actions: Python 3.10 and 3.13, Node 22, skill check and zip build |
 | Hosting | Static hosting (the live demo is on Vercel) |
 
 ## 6. Agent skill
@@ -215,14 +215,14 @@ This checks the skill (slug name that matches the folder, a "Use when..." descri
 │   ├── test_translate.py           skill script: splitting, API replies, errors, CLI (mocked network)
 │   ├── test_package_skill.py       skill checks and zip layout
 │   └── chunking.test.mjs           the web app's splitter, read straight from index.html
-├── .github/workflows/ci.yml        tests on Python 3.9 and 3.13 and Node 22, skill check, zip build
+├── .github/workflows/ci.yml        tests on Python 3.10 and 3.13 and Node 22, skill check, zip build
 ├── .gitignore
 └── README.md
 ```
 
 ## 8. Getting started
 
-**Requirements:** a modern browser (Chrome, Edge, Firefox or Safari). For the skill and the tests: Python **3.9+** and Node.js **18+**.
+**Requirements:** a modern browser (Chrome, Edge, Firefox or Safari). For the skill and the tests: Python **3.10+** and Node.js **18+**.
 
 ```bash
 git clone https://github.com/ShaheerHabib12/Language-Translation-Tool.git
@@ -276,7 +276,7 @@ All tests run without network access: the Python tests replace the HTTP call wit
 | Input checks | `unittest` | empty text, unsupported code, identical languages, over 4,000 characters, 20 languages |
 | Command line | `unittest` | plain output, JSON output, JSON error and exit code 1, `--list` |
 | Packaging | `unittest` | the skill passes every check; the zip has one top-level folder with `SKILL.md` and no cache or junk files |
-| CI | GitHub Actions | all of the above on every push and pull request, on Python 3.9 and 3.13 and Node 22 |
+| CI | GitHub Actions | all of the above on every push and pull request, on Python 3.10 and 3.13 and Node 22 |
 
 **Latest local run (Python 3.13, Node 22): 28 of 28 pass.** Live calls to MyMemory are not part of the automated tests; check a long passage by hand after a change to the splitter.
 
